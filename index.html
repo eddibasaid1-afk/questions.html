@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الأسئلة | Questions</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root {
+    --bg1: #0b0f1a; --bg2: #151b2e;
+    --card: rgba(255,255,255,0.06); --line: rgba(255,255,255,0.12);
+    --text: #eef1f8; --muted: #9aa4bd;
+    --accent: #7c5cff; --accent2: #22d3ee;
+    --good: #2ee6a6; --bad: #ff5d7a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 14px 60px;
+    font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+    color: var(--text); min-height: 100vh;
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(124,92,255,.35), transparent 60%),
+      radial-gradient(700px 500px at -10% 110%, rgba(34,211,238,.25), transparent 60%),
+      linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-attachment: fixed;
+  }
+  .box {
+    max-width: 660px; margin: 0 auto; background: var(--card);
+    border: 1px solid var(--line); border-radius: 24px; padding: 24px;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 20px 60px rgba(0,0,0,.45); animation: rise .6s ease both;
+  }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  h1 {
+    margin: 0 0 4px; text-align: center; font-size: 26px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub { text-align: center; color: var(--muted); font-size: 14px; margin-bottom: 18px; }
+  textarea {
+    width: 100%; height: 150px; resize: vertical; padding: 14px; font-size: 16px; font-family: inherit;
+    color: var(--text); background: rgba(0,0,0,.28);
+    border: 1px solid var(--line); border-radius: 16px; outline: none; margin-top: 12px;
+  }
+  textarea::placeholder { color: var(--muted); }
+  select {
+    flex: 1; padding: 12px; font-size: 16px; font-family: inherit; color: var(--text);
+    background: rgba(0,0,0,.28); border: 1px solid var(--line); border-radius: 14px; outline: none;
+  }
+  select option { background: #151b2e; }
+  .row { display: flex; gap: 10px; margin-top: 12px; }
+  button, .filebtn {
+    display: block; width: 100%; margin-top: 12px; padding: 14px; text-align: center;
+    font-size: 17px; font-weight: 600; font-family: inherit; color: #fff;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border: none; border-radius: 16px; cursor: pointer;
+    box-shadow: 0 8px 24px rgba(124,92,255,.4); transition: transform .15s;
+  }
+  .filebtn.alt { background: rgba(255,255,255,.1); box-shadow: none; border: 1px solid var(--line); }
+  button:hover, .filebtn:hover { transform: translateY(-2px); }
+  button:active, .filebtn:active { transform: scale(.98); }
+  button:disabled { opacity: .5; }
+  #file { display: none; }
+  #preview { display: none; max-width: 100%; max-height: 220px; margin: 12px auto 0; border-radius: 14px; }
+  #status { text-align: center; color: var(--muted); margin-top: 10px; min-height: 22px; }
+  .bar { height: 6px; background: rgba(255,255,255,.1); border-radius: 6px; margin-top: 8px; overflow: hidden; display: none; }
+  .bar div { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .2s; }
+  .q {
+    margin-top: 14px; padding: 16px; background: rgba(255,255,255,.05);
+    border: 1px solid var(--line); border-radius: 18px; line-height: 2.2; font-size: 17px;
+    animation: rise .45s ease both;
+  }
+  .q input {
+    width: 140px; padding: 6px 10px; text-align: center; font-size: 16px; font-family: inherit;
+    color: var(--text); background: rgba(0,0,0,.35);
+    border: 1px dashed var(--accent2); border-radius: 10px; outline: none;
+  }
+  .q.ok { background: rgba(46,230,166,.12); border-color: var(--good); }
+  .q.ko { background: rgba(255,93,122,.12); border-color: var(--bad); }
+  .tip { font-size: 14px; line-height: 1.6; }
+  .ok .tip { color: var(--good); } .ko .tip { color: var(--bad); }
+  #score {
+    text-align: center; font-size: 24px; font-weight: 700; margin-top: 20px;
+    background: linear-gradient(90deg, var(--good), var(--accent2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>📚 الأسئلة | Questions</h1>
+  <div class="sub">صور الدرس، ولا لصق النص، وعمر الفراغات</div>
+
+  <label class="filebtn" for="file">📷 اختار صورة من الجالري</label>
+  <input type="file" id="file" accept="image/*">
+  <img id="preview">
+  <div class="bar" id="bar"><div id="barin"></div></div>
+  <div id="status"></div>
+
+  <textarea id="text" placeholder="النص كيبان هنا، ولا لصقو بيدك... / Le texte apparaît ici, ou colle-le..."></textarea>
+
+  <div class="row">
+    <select id="count">
+      <option>3</option><option selected>5</option><option>8</option><option>10</option>
+    </select>
+    <select id="lang">
+      <option value="ar">العربية</option>
+      <option value="fr">Français</option>
+    </select>
+  </div>
+  <button id="go">صاوب الأسئلة</button>
+  <div id="quiz"></div>
+  <button id="check" style="display:none">شوف النقطة</button>
+  <div id="score"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let items = [];
+
+const stopAr = new Set('في من على إلى عن أن إن كان كانت هذا هذه ذلك التي الذي ما لا لم لن هو هي هم مع بعد قبل أو ثم قد كل بين حتى عند هاد ديال فى لي اللي'.split(' '));
+const stopFr = new Set('le la les un une des de du et est en dans que qui pour pas sur avec au aux ce cette ces son sa ses il elle ils elles nous vous ou mais donc par plus être avoir fait comme'.split(' '));
+
+// ---- قراءة الصورة (OCR) ----
+$('file').addEventListener('change', async e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  $('preview').src = URL.createObjectURL(f);
+  $('preview').style.display = 'block';
+  $('bar').style.display = 'block';
+  $('barin').style.width = '0%';
+  $('status').textContent = '... كنقرا الصورة، شوية ديال الصبر';
+  $('go').disabled = true;
+  try {
+    const langs = $('lang').value === 'ar' ? 'ara+fra' : 'fra+ara';
+    const worker = await Tesseract.createWorker(langs, 1, {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          $('barin').style.width = Math.round(m.progress * 100) + '%';
+        }
+      }
+    });
+    const { data } = await worker.recognize(f);
+    await worker.terminate();
+    $('text').value = data.text.trim();
+    $('status').textContent = $('text').value.length > 30
+      ? '✔ تقرات الصورة. تقدر تصحح النص إلا بغيتي، وضغط صاوب الأسئلة'
+      : 'ما قدرتش نقرا مزيان. جرب صورة أوضح';
+  } catch (err) {
+    $('status').textContent = 'وقع مشكل: ' + err.message + ' (خاص الإنترنت)';
+  }
+  $('bar').style.display = 'none';
+  $('go').disabled = false;
+});
+
+// ---- صناعة الأسئلة ----
+function splitSentences(t) {
+  return t.replace(/\s+/g, ' ').split(/(?<=[.!?؟۔\n])\s*/).map(s => s.trim()).filter(s => s.split(' ').length >= 4);
+}
+
+function pickWord(sentence, stop) {
+  const words = sentence.split(' ');
+  const candidates = [];
+  words.forEach((w, i) => {
+    const clean = w.replace(/[.,;:!?؟،«»"'()]/g, '');
+    if (clean.length >= 3 && !stop.has(clean.toLowerCase()) && i > 0) candidates.push({ i, clean });
+  });
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => b.clean.length - a.clean.length);
+  const top = candidates.slice(0, Math.min(3, candidates.length));
+  return top[Math.floor(Math.random() * top.length)];
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+$('go').addEventListener('click', () => {
+  const text = $('text').value.trim();
+  if (text.length < 30) return alert('صور الدرس ولا لصق نص أطول شوية');
+  const stop = $('lang').value === 'ar' ? stopAr : stopFr;
+  const n = parseInt($('count').value);
+  const sentences = shuffle(splitSentences(text)).slice(0, n * 2);
+  items = [];
+  for (const s of sentences) {
+    if (items.length >= n) break;
+    const pick = pickWord(s, stop);
+    if (!pick) continue;
+    items.push({ words: s.split(' '), index: pick.i, answer: pick.clean });
+  }
+  if (!items.length) return alert('ما لقيت جمل كافية فهاد النص');
+  render();
+});
+
+function render() {
+  const quiz = $('quiz');
+  quiz.innerHTML = '';
+  $('score').textContent = '';
+  items.forEach((it, k) => {
+    const div = document.createElement('div');
+    div.className = 'q';
+    div.id = 'q' + k;
+    div.style.animationDelay = (k * 0.07) + 's';
+    const before = it.words.slice(0, it.index).join(' ');
+    const after = it.words.slice(it.index + 1).join(' ');
+    div.innerHTML = (k + 1) + '. ' + before + ' <input id="a' + k + '" autocomplete="off"> ' + after + '<div class="tip" id="t' + k + '"></div>';
+    quiz.appendChild(div);
+  });
+  $('check').style.display = 'block';
+}
+
+$('check').addEventListener('click', () => {
+  let score = 0;
+  items.forEach((it, k) => {
+    const val = $('a' + k).value.trim().toLowerCase();
+    const good = val === it.answer.toLowerCase();
+    const box = $('q' + k);
+    box.classList.remove('ok', 'ko');
+    box.classList.add(good ? 'ok' : 'ko');
+    $('t' + k).textContent = good ? '✔ صحيح' : 'الجواب: ' + it.answer;
+    if (good) score++;
+  });
+  $('score').textContent = 'النقطة: ' + score + ' / ' + items.length;
+});
+</script>
+</body>
+</html>
